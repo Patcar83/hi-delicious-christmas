@@ -8,11 +8,14 @@
 <script src="aframe.min.js"></script>
 <script src="mindar.js"></script>
 <script>
-// Smooths the tracked pose: tiny jitters are filtered out, real camera moves are followed quickly.
+// Glues Santa to the sticker. Most tracking noise is in the distance from the camera
+// (it makes Santa grow and shrink), so distance is smoothed hard while the on-screen
+// position follows the sticker almost instantly. Rotation gets light, adaptive smoothing.
 AFRAME.registerComponent('smooth-follow', {
   schema: {target: {type: 'selector'}},
   init() {
     this.p = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.s = new THREE.Vector3();
+    this.dir = new THREE.Vector3(); this.d = 0; this.nd = new THREE.Vector3();
     this.found = false; this.snap = true; this.lostAt = 0;
     const t = this.data.target;
     t.addEventListener('targetFound', () => { if (Date.now() - this.lostAt > 800) this.snap = true; this.found = true; clearTimeout(this.hide); this.el.object3D.visible = true; });
@@ -22,15 +25,17 @@ AFRAME.registerComponent('smooth-follow', {
     if (!this.found) return;
     const t = this.data.target.object3D; t.updateMatrixWorld(true);
     t.matrixWorld.decompose(this.p, this.q, this.s);
-    const o = this.el.object3D;
-    if (this.snap) { o.position.copy(this.p); o.quaternion.copy(this.q); o.scale.copy(this.s); this.snap = false; return; }
-    const size = this.s.x || 1;
-    const move = o.position.distanceTo(this.p) / size, turn = o.quaternion.angleTo(this.q);
-    // small change = jitter -> follow slowly; big change = real movement -> follow fast
-    const k = Math.min(0.9, 0.05 + move * 2.5 + turn * 1.2);
-    const a = 1 - Math.pow(1 - k, (dt || 16.7) / 16.7);
-    o.position.lerp(this.p, a); o.quaternion.slerp(this.q, a);
-    o.scale.lerp(this.s, a * 0.3); // marker size barely changes, so smooth it the most
+    const o = this.el.object3D, f = (dt || 16.7) / 16.7, rate = k => 1 - Math.pow(1 - Math.min(1, k), f);
+    const dist = this.p.length(); this.nd.copy(this.p).divideScalar(dist || 1);
+    if (this.snap) { this.d = dist; this.dir.copy(this.nd); o.quaternion.copy(this.q); o.scale.copy(this.s); this.snap = false; }
+    else {
+      const rel = Math.abs(dist - this.d) / this.d;
+      this.d += (dist - this.d) * rate(0.02 + rel * 2.5);       // distance: heavy smoothing, faster for real moves
+      this.dir.lerp(this.nd, rate(0.85)).normalize();           // on-screen position: near instant
+      o.quaternion.slerp(this.q, rate(0.2 + o.quaternion.angleTo(this.q) * 4));
+      o.scale.copy(this.s);
+    }
+    o.position.copy(this.dir).multiplyScalar(this.d);
   }
 });
 </script>
@@ -90,7 +95,7 @@ button,.btn{font:inherit;font-weight:600;border:0;border-radius:999px;min-height
   </div>
 </div>
 
-<a-scene id="scene" mindar-image="imageTargetSrc: targets.mind; autoStart: false; uiLoading: no; uiScanning: no; uiError: no; filterMinCF: 0.001; filterBeta: 10; missTolerance: 6; warmupTolerance: 4"
+<a-scene id="scene" mindar-image="imageTargetSrc: targets.mind; autoStart: false; uiLoading: no; uiScanning: no; uiError: no; filterMinCF: 0.001; filterBeta: 1000; missTolerance: 6; warmupTolerance: 4"
   color-space="sRGB" renderer="colorManagement: true; physicallyCorrectLights: false; antialias: true" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false" loading-screen="enabled: false">
   <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
   <a-entity light="type: ambient; intensity: 0.8"></a-entity>

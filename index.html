@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Hi Delicious Christmas surprise</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="aframe.min.js"></script>
+<script src="mindar.js"></script>
+<style>
+:root{--red:#d62839;--deep:#0d3b2e;--gold:#ffc94d;--ink:#2a1a12}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;font:17px/1.4 Fredoka,"Trebuchet MS",system-ui,sans-serif;color:#fff;-webkit-tap-highlight-color:transparent}
+.ov{position:fixed;z-index:20;left:0;right:0}
+#start{inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:radial-gradient(120% 70% at 50% 0%,#1f6b52,var(--deep) 60%,#082a20)}
+#start h1{font-size:clamp(32px,9vw,50px);line-height:1.05;margin:0 0 12px}
+#start p{margin:0 auto 26px;max-width:21em;opacity:.92}
+#start img{width:120px;border-radius:14px;border:4px solid #fff;margin-bottom:16px;transform:rotate(-4deg)}
+button,.btn{font:inherit;font-weight:600;border:0;border-radius:999px;min-height:52px;padding:12px 26px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.big{background:var(--red);color:#fff;font-size:22px;padding:16px 34px;box-shadow:0 6px 0 #8f1424}
+#hint{top:auto;bottom:calc(28px + env(safe-area-inset-bottom));text-align:center;display:none;pointer-events:none}
+#hint div{display:inline-block;background:#000a;padding:12px 20px;border-radius:999px;font-weight:600}
+#frame{inset:18% 12%;border:4px dashed #fff8;border-radius:24px;display:none;pointer-events:none;position:fixed;z-index:19;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{border-color:#fff}}
+#bubble{top:calc(16px + env(safe-area-inset-top));margin:0 auto;width:min(92vw,480px);background:#fff;color:var(--ink);border-radius:26px;padding:14px 20px;text-align:center;font-weight:600;font-size:clamp(20px,5.6vw,27px);line-height:1.2;box-shadow:0 10px 30px #0006;opacity:0;transform:scale(.85);transition:.3s;pointer-events:none}
+#bubble.on{opacity:1;transform:none}
+#bubble b{color:var(--red)}
+#bubble small{display:block;font-size:.62em;font-weight:400;color:#6b4b3a;margin-top:4px}
+#panel{bottom:0;background:#fff;color:var(--ink);border-radius:28px 28px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));text-align:center;transform:translateY(105%);transition:transform .6s cubic-bezier(.3,1.3,.5,1)}
+#panel.on{transform:none}
+#panel h2{margin:0 0 4px;font-size:clamp(24px,6.5vw,30px);color:var(--red);line-height:1.1}
+#panel p{margin:0 0 12px;color:#5b4335}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.menu{background:var(--red);color:#fff;font-size:20px;flex:1 1 100%;max-width:420px;box-shadow:0 5px 0 #8f1424}
+.ghost{background:#f1ebe4;color:var(--ink);flex:1 1 140px;max-width:205px}
+#giftBtn{background:none;padding:0;min-height:0;animation:shake 1.6s infinite}
+@keyframes shake{0%,70%,100%{transform:rotate(0)}75%{transform:rotate(-8deg)}85%{transform:rotate(8deg)}}
+#code{display:none;margin:0 auto 12px;border:3px dashed var(--red);border-radius:16px;padding:8px 16px;max-width:320px}
+#code strong{display:block;font-size:32px;letter-spacing:.06em;color:var(--red);line-height:1.1}
+#code span{font-size:14px;color:#6b4b3a}
+#err{inset:0;display:none;place-items:center;text-align:center;padding:24px;background:var(--deep)}
+#mute{top:calc(12px + env(safe-area-inset-top));left:auto;right:12px;width:46px;height:46px;min-height:0;padding:0;background:#0007;color:#fff;display:none}
+</style>
+</head>
+<body>
+<div id="start" class="ov"><div>
+  <img src="marker.png" alt="The Hi Delicious sticker on your box">
+  <h1>Santa is hiding<br>on your box!</h1>
+  <p>Turn your sound up. Tap the button, allow the camera, then point your phone at the sticker on your box.</p>
+  <button class="big" id="go">Find Santa</button>
+</div></div>
+<div id="err" class="ov"><div><h1>Camera needed</h1><p>Please allow camera access for this page in your browser settings, then reload. Santa is waiting!</p><a class="btn big" id="errMenu" href="#">See our menu instead</a></div></div>
+<div id="frame"></div>
+<div id="hint" class="ov"><div>Point your camera at the sticker on the box</div></div>
+<div id="bubble" class="ov" role="status" aria-live="polite"></div>
+<button id="mute" class="ov" aria-label="Sound on or off">♪</button>
+<div id="panel" class="ov">
+  <h2>Hungry for more?</h2>
+  <p id="ptext">Thanks for ordering with Hi Delicious. Tap the gift!</p>
+  <button id="giftBtn" aria-label="Unwrap your gift"><svg viewBox="0 0 120 120" width="96" height="96" aria-hidden="true"><rect x="14" y="44" width="92" height="66" rx="8" fill="#d62839"/><rect x="8" y="32" width="104" height="22" rx="6" fill="#b81f2f"/><rect x="52" y="32" width="16" height="78" fill="#ffc94d"/><path d="M60 32 Q36 4 30 24 Q28 34 60 32 Q92 34 90 24 Q84 4 60 32Z" fill="#ffc94d"/></svg></button>
+  <div id="code"><span>Your gift for your next order</span><strong id="codeText"></strong><span id="codeNote"></span></div>
+  <div class="row">
+    <a class="btn menu" id="menuLink" href="#" target="_blank" rel="noopener">See our menu and order</a>
+    <button class="ghost" id="again">Watch again</button>
+  </div>
+</div>
+
+<a-scene id="scene" mindar-image="imageTargetSrc: targets.mind; autoStart: false; uiLoading: no; uiScanning: no; uiError: no; filterMinCF: 0.0001; filterBeta: 0.001; missTolerance: 8; warmupTolerance: 3"
+  color-space="sRGB" renderer="colorManagement: true; physicallyCorrectLights: false; antialias: true" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false" loading-screen="enabled: false">
+  <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+  <a-entity light="type: ambient; intensity: 0.8"></a-entity>
+  <a-entity light="type: directional; intensity: 0.7" position="0.5 1 1"></a-entity>
+
+  <a-entity id="target" mindar-image-target="targetIndex: 0">
+    <!-- stand up on the flat sticker: local y becomes "up out of the box" -->
+    <a-entity rotation="90 0 0">
+      <a-entity id="santa" scale="0.001 0.001 0.001" position="0 0 0">
+        <a-circle radius="0.36" rotation="-90 0 0" position="0 0.005 0" material="color: #000; opacity: 0.3; transparent: true; shader: flat"></a-circle>
+        <a-entity id="bob" animation="property: position; from: 0 0 0; to: 0 0.035 0; dir: alternate; loop: true; dur: 1200; easing: easeInOutSine">
+          <!-- boots -->
+          <a-sphere radius="0.08" scale="1 0.6 1.4" position="-0.1 0.04 0.03" color="#2a1a12"></a-sphere>
+          <a-sphere radius="0.08" scale="1 0.6 1.4" position="0.1 0.04 0.03" color="#2a1a12"></a-sphere>
+          <!-- body -->
+          <a-cone radius-bottom="0.27" radius-top="0.17" height="0.42" position="0 0.27 0" color="#d62839" segments-radial="32"></a-cone>
+          <a-cylinder radius="0.285" height="0.05" position="0 0.07 0" color="#ffffff" segments-radial="32"></a-cylinder>
+          <a-cylinder radius="0.245" height="0.06" position="0 0.2 0" color="#2a1a12" segments-radial="32"></a-cylinder>
+          <a-box width="0.09" height="0.08" depth="0.03" position="0 0.2 0.245" color="#ffc94d"></a-box>
+          <a-box width="0.05" height="0.28" depth="0.02" position="0 0.33 0.205" rotation="-14 0 0" color="#ffffff"></a-box>
+          <!-- left arm holding the box -->
+          <a-entity position="-0.19 0.42 0" rotation="-60 0 20">
+            <a-cylinder radius="0.055" height="0.24" position="0 -0.12 0" color="#d62839"></a-cylinder>
+            <a-sphere radius="0.06" position="0 -0.25 0" color="#ffffff"></a-sphere>
+          </a-entity>
+          <a-entity position="-0.08 0.3 0.3" rotation="0 12 0">
+            <a-box width="0.26" height="0.17" depth="0.16" color="#f2d3a2"></a-box>
+            <a-box width="0.27" height="0.03" depth="0.17" position="0 0.085 0" color="#e0b77a"></a-box>
+            <a-text value="Hi Delicious" align="center" color="#d62839" width="0.9" position="0 0 0.082" font="https://cdn.aframe.io/fonts/Exo2Bold.fnt"></a-text>
+          </a-entity>
+          <!-- waving right arm -->
+          <a-entity position="0.19 0.44 0" rotation="0 0 -150" animation="property: rotation; from: 0 0 -125; to: 0 0 -165; dir: alternate; loop: true; dur: 500; easing: easeInOutSine">
+            <a-cylinder radius="0.055" height="0.24" position="0 -0.12 0" color="#d62839"></a-cylinder>
+            <a-sphere radius="0.06" position="0 -0.25 0" color="#2e8b57"></a-sphere>
+          </a-entity>
+          <!-- head -->
+          <a-entity position="0 0.66 0" animation="property: rotation; from: 0 -8 -3; to: 0 8 3; dir: alternate; loop: true; dur: 1800; easing: easeInOutSine">
+            <a-sphere radius="0.17" color="#ffd9c2" segments-width="32" segments-height="24"></a-sphere>
+            <a-sphere radius="0.16" scale="1.05 1.05 0.8" position="0 -0.1 0.05" color="#ffffff"></a-sphere>
+            <a-sphere id="mouth" radius="0.035" scale="1.2 0.3 0.6" position="0 -0.06 0.165" color="#8f1424"></a-sphere>
+            <a-sphere radius="0.045" scale="1.4 0.7 0.8" position="-0.045 -0.025 0.155" rotation="0 0 15" color="#ffffff"></a-sphere>
+            <a-sphere radius="0.045" scale="1.4 0.7 0.8" position="0.045 -0.025 0.155" rotation="0 0 -15" color="#ffffff"></a-sphere>
+            <a-sphere radius="0.03" position="0 0.01 0.17" color="#ff9e8a"></a-sphere>
+            <a-sphere radius="0.03" position="-0.09 0.0 0.14" color="#ff9a9a"></a-sphere>
+            <a-sphere radius="0.03" position="0.09 0.0 0.14" color="#ff9a9a"></a-sphere>
+            <a-entity id="eyes" animation="property: scale; from: 1 1 1; to: 1 0.1 1; dir: alternate; loop: true; dur: 90; delay: 3500">
+              <a-sphere radius="0.022" position="-0.055 0.035 0.158" color="#2a1a12"></a-sphere>
+              <a-sphere radius="0.022" position="0.055 0.035 0.158" color="#2a1a12"></a-sphere>
+            </a-entity>
+            <!-- hat -->
+            <a-torus radius="0.155" radius-tubular="0.032" rotation="90 0 0" position="0 0.125 0" color="#ffffff"></a-torus>
+            <a-entity position="0 0.135 0" rotation="0 0 -18">
+              <a-cone radius-bottom="0.155" radius-top="0.01" height="0.3" position="0 0.15 0" color="#d62839"></a-cone>
+              <a-sphere radius="0.045" position="0 0.31 0" color="#ffffff"></a-sphere>
+            </a-entity>
+          </a-entity>
+        </a-entity>
+        <!-- little snow around Santa -->
+        <a-entity id="snow"></a-entity>
+      </a-entity>
+    </a-entity>
+  </a-entity>
+</a-scene>
+
+<script>
+{
+// ====== Edit these for the business ======
+const CFG = {
+  name: 'Hi Delicious',
+  menuUrl: 'https://example.com/menu',          // placeholder: the real menu link
+  code: 'XMAS10',                                // placeholder discount code
+  codeNote: '10% off, valid until 31 December',  // placeholder offer text
+};
+// ==========================================
+const $ = id => document.getElementById(id);
+$('menuLink').href = $('errMenu').href = CFG.menuUrl;
+$('codeText').textContent = CFG.code; $('codeNote').textContent = CFG.codeNote;
+const santa = $('santa'), mouth = $('mouth'), bubble = $('bubble'), panel = $('panel');
+
+// snowflakes falling around Santa
+const snow = $('snow');
+for (let i = 0; i < 26; i++) {
+  const s = document.createElement('a-sphere');
+  const x = (Math.random() - .5) * .9, z = (Math.random() - .5) * .6, d = 2500 + Math.random() * 2500;
+  s.setAttribute('radius', .008 + Math.random() * .01); s.setAttribute('color', '#fff');
+  s.setAttribute('animation', `property: position; from: ${x} 1.1 ${z}; to: ${x + .05} 0 ${z}; loop: true; dur: ${d}; delay: ${Math.random() * d}; easing: linear`);
+  snow.appendChild(s);
+}
+
+// ---------- audio ----------
+let ac, master, muted = false;
+const N = {D4:293.66,E4:329.63,'F#4':369.99,G4:392,A4:440,B4:493.88,C5:523.25,D5:587.33};
+function tone(f, t, d, v = .22) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + d * .95); o.connect(g).connect(master); o.start(t); o.stop(t + d); }
+function bell(t) { for (let i = 0; i < 3; i++) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 2400 + Math.random() * 900; g.gain.setValueAtTime(.05, t + i * .03); g.gain.exponentialRampToValueAtTime(.001, t + i * .03 + .18); o.connect(g).connect(master); o.start(t + i * .03); o.stop(t + i * .03 + .2); } }
+// "We Wish You a Merry Christmas" (traditional, public domain)
+const song = [
+  [['D4',1,'We'],['G4',1,'wish'],['G4',.5,'you'],['A4',.5,'a'],['G4',.5,'mer-'],['F#4',.5,'ry'],['E4',1,'Christ-'],['E4',1,'mas,']],
+  [['E4',1,'we'],['A4',1,'wish'],['A4',.5,'you'],['B4',.5,'a'],['A4',.5,'mer-'],['G4',.5,'ry'],['F#4',1,'Christ-'],['D4',1,'mas,']],
+  [['D4',1,'we'],['B4',1,'wish'],['B4',.5,'you'],['C5',.5,'a'],['B4',.5,'mer-'],['A4',.5,'ry'],['G4',1,'Christ-'],['E4',1,'mas']],
+  [['D4',.5,'and'],['D4',.5,'a'],['E4',1,'hap-'],['A4',1,'py'],['F#4',1,'new'],['G4',2,'year!']],
+];
+const BEAT = .42;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const mouthOpen = v => mouth.setAttribute('scale', `1.2 ${v} 0.6`);
+function say(h) { bubble.innerHTML = h; bubble.classList.add('on'); }
+function talk(ms) { const end = Date.now() + ms; const id = setInterval(() => { const done = Date.now() > end; mouthOpen(done ? .3 : .4 + Math.random() * 1.1); if (done) clearInterval(id); }, 110); }
+function speak(text) {
+  return new Promise(res => {
+    try {
+      if (muted || !('speechSynthesis' in window)) return res();
+      const u = new SpeechSynthesisUtterance(text); u.pitch = .7; u.rate = .95;
+      const v = speechSynthesis.getVoices().find(v => /^en/i.test(v.lang) && /male|daniel|fred|alex|rishi|aaron/i.test(v.name)); if (v) u.voice = v;
+      u.onend = res; u.onerror = res; speechSynthesis.speak(u); setTimeout(res, 6000);
+    } catch (e) { res(); }
+  });
+}
+async function line(h, s, ms) { say(h); talk(ms); await Promise.all([speak(s), wait(ms)]); }
+async function sing(id) {
+  if (!ac) return;
+  for (const ph of song) {
+    if (id !== run) return;
+    const words = ph.map(n => n[2]); let t = ac.currentTime + .05;
+    ph.forEach(([n, b], i) => {
+      tone(N[n], t, b * BEAT); if (i % 2 === 0) bell(t);
+      setTimeout(() => { if (id !== run) return; mouthOpen(1.4); setTimeout(() => mouthOpen(.4), b * BEAT * 700);
+        say('<b>♪</b> ' + words.map((w, j) => j === i ? `<b>${w}</b>` : w).join(' ').replace(/- /g, '') + ' <b>♪</b>'); }, (t - ac.currentTime) * 1000);
+      t += b * BEAT;
+    });
+    await wait((t - ac.currentTime) * 1000 + 120);
+  }
+  mouthOpen(.3);
+}
+
+// ---------- show ----------
+let run = 0, started = false;
+async function show() {
+  const id = ++run;
+  panel.classList.remove('on');
+  santa.removeAttribute('animation__pop');
+  santa.setAttribute('scale', '0.001 0.001 0.001');
+  santa.setAttribute('animation__pop', 'property: scale; from: 0.001 0.001 0.001; to: 0.6 0.6 0.6; dur: 900; easing: easeOutElastic');
+  if (ac) bell(ac.currentTime);
+  await wait(800);
+  await line('Ho ho ho! <b>Hi there!</b>', 'Ho ho ho! Hi there!', 1800); if (id !== run) return;
+  await line(`<b>${CFG.name}</b> wishes you a very <b>Merry Christmas!</b>`, `${CFG.name} wishes you a very Merry Christmas!`, 2600); if (id !== run) return;
+  await line('Let me sing you a little song...', 'Let me sing you a little song!', 1500); if (id !== run) return;
+  await sing(id); if (id !== run) return;
+  await line('Hungry for more? <b>Come and see our menu!</b><small>A little gift is waiting for you below</small>', 'Hungry for more? Come and see our menu. There is a little gift waiting for you!', 2600);
+  if (id !== run) return;
+  panel.classList.add('on');
+}
+
+const target = $('target'), scene = $('scene');
+target.addEventListener('targetFound', () => {
+  $('hint').style.display = 'none'; $('frame').style.display = 'none';
+  if (!started) { started = true; show(); }
+});
+target.addEventListener('targetLost', () => {
+  if (!panel.classList.contains('on')) { $('hint').style.display = 'block'; }
+});
+
+$('go').onclick = async () => {
+  try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.connect(ac.destination); await ac.resume(); tone(N.G4, ac.currentTime, .15, .001); } catch (e) { ac = null; }
+  try { speechSynthesis.getVoices(); speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); } catch (e) {}
+  $('start').style.display = 'none';
+  try {
+    const ar = scene.systems['mindar-image-system'];
+    await ar.start();
+    $('hint').style.display = 'block'; $('frame').style.display = 'block'; $('mute').style.display = 'inline-flex';
+  } catch (e) { $('err').style.display = 'grid'; }
+};
+scene.addEventListener('arError', () => { $('err').style.display = 'grid'; });
+$('again').onclick = () => { try { speechSynthesis.cancel(); } catch (e) {} show(); };
+$('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '✕' : '♪'; if (master) master.gain.value = muted ? 0 : 1; try { if (muted) speechSynthesis.cancel(); } catch (e) {} };
+$('giftBtn').onclick = () => {
+  $('giftBtn').style.display = 'none'; $('code').style.display = 'block';
+  $('ptext').textContent = 'Merry Christmas! Here is a treat for your next order.';
+  if (ac) [N.G4, N.B4, N.D5].forEach((f, i) => tone(f, ac.currentTime + i * .12, .5, .18));
+};
+}
+</script>
+</body>
+</html>

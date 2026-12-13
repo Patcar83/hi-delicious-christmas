@@ -56,9 +56,7 @@ button,.btn{font:inherit;font-weight:600;border:0;border-radius:999px;min-height
 <button id="mute" class="ov" aria-label="Sound on or off">♪</button>
 <div id="panel" class="ov">
   <h2>Hungry for more?</h2>
-  <p id="ptext">Thanks for ordering with Hi Delicious. Tap the gift!</p>
-  <button id="giftBtn" aria-label="Unwrap your gift"><svg viewBox="0 0 120 120" width="96" height="96" aria-hidden="true"><rect x="14" y="44" width="92" height="66" rx="8" fill="#d62839"/><rect x="8" y="32" width="104" height="22" rx="6" fill="#b81f2f"/><rect x="52" y="32" width="16" height="78" fill="#ffc94d"/><path d="M60 32 Q36 4 30 24 Q28 34 60 32 Q92 34 90 24 Q84 4 60 32Z" fill="#ffc94d"/></svg></button>
-  <div id="code"><span>Your gift for your next order</span><strong id="codeText"></strong><span id="codeNote"></span></div>
+  <p id="ptext">Thanks for ordering with Hi Delicious. We hope you love it!</p>
   <div class="row">
     <a class="btn menu" id="menuLink" href="#" target="_blank" rel="noopener">See our menu and order</a>
     <button class="ghost" id="again">Watch again</button>
@@ -136,13 +134,10 @@ button,.btn{font:inherit;font-weight:600;border:0;border-radius:999px;min-height
 const CFG = {
   name: 'Hi Delicious',
   menuUrl: 'https://hidelicious.in/#menu',
-  code: 'XMAS10',                                // placeholder discount code
-  codeNote: '10% off, valid until 31 December',  // placeholder offer text
 };
 // ==========================================
 const $ = id => document.getElementById(id);
 $('menuLink').href = $('errMenu').href = CFG.menuUrl;
-$('codeText').textContent = CFG.code; $('codeNote').textContent = CFG.codeNote;
 const santa = $('santa'), mouth = $('mouth'), bubble = $('bubble'), panel = $('panel');
 
 // snowflakes falling around Santa
@@ -213,7 +208,7 @@ async function show() {
   await line(`<b>${CFG.name}</b> wishes you a very <b>Merry Christmas!</b>`, `${CFG.name} wishes you a very Merry Christmas!`, 2600); if (id !== run) return;
   await line('Let me sing you a little song...', 'Let me sing you a little song!', 1500); if (id !== run) return;
   await sing(id); if (id !== run) return;
-  await line('Hungry for more? <b>Come and see our menu!</b><small>A little gift is waiting for you below</small>', 'Hungry for more? Come and see our menu. There is a little gift waiting for you!', 2600);
+  await line('Hungry for more? <b>Come and see our menu!</b>', 'Hungry for more? Come and see our menu.', 2600);
   if (id !== run) return;
   panel.classList.add('on');
 }
@@ -240,11 +235,6 @@ $('go').onclick = async () => {
 scene.addEventListener('arError', () => { $('err').style.display = 'grid'; });
 $('again').onclick = () => { try { speechSynthesis.cancel(); } catch (e) {} show(); };
 $('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '✕' : '♪'; if (master) master.gain.value = muted ? 0 : 1; try { if (muted) speechSynthesis.cancel(); } catch (e) {} };
-$('giftBtn').onclick = () => {
-  $('giftBtn').style.display = 'none'; $('code').style.display = 'block';
-  $('ptext').textContent = 'Merry Christmas! Here is a treat for your next order.';
-  if (ac) [N.G4, N.B4, N.D5].forEach((f, i) => tone(f, ac.currentTime + i * .12, .5, .18));
-};
 }
 </script>
 </body>

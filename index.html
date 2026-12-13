@@ -7,6 +7,33 @@
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
 <script src="aframe.min.js"></script>
 <script src="mindar.js"></script>
+<script>
+// Smooths the tracked pose: tiny jitters are filtered out, real camera moves are followed quickly.
+AFRAME.registerComponent('smooth-follow', {
+  schema: {target: {type: 'selector'}},
+  init() {
+    this.p = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.s = new THREE.Vector3();
+    this.found = false; this.snap = true; this.lostAt = 0;
+    const t = this.data.target;
+    t.addEventListener('targetFound', () => { if (Date.now() - this.lostAt > 800) this.snap = true; this.found = true; clearTimeout(this.hide); this.el.object3D.visible = true; });
+    t.addEventListener('targetLost', () => { this.found = false; this.lostAt = Date.now(); this.hide = setTimeout(() => { this.el.object3D.visible = false; }, 400); });
+  },
+  tick(time, dt) {
+    if (!this.found) return;
+    const t = this.data.target.object3D; t.updateMatrixWorld(true);
+    t.matrixWorld.decompose(this.p, this.q, this.s);
+    const o = this.el.object3D;
+    if (this.snap) { o.position.copy(this.p); o.quaternion.copy(this.q); o.scale.copy(this.s); this.snap = false; return; }
+    const size = this.s.x || 1;
+    const move = o.position.distanceTo(this.p) / size, turn = o.quaternion.angleTo(this.q);
+    // small change = jitter -> follow slowly; big change = real movement -> follow fast
+    const k = Math.min(0.9, 0.05 + move * 2.5 + turn * 1.2);
+    const a = 1 - Math.pow(1 - k, (dt || 16.7) / 16.7);
+    o.position.lerp(this.p, a); o.quaternion.slerp(this.q, a);
+    o.scale.lerp(this.s, a * 0.3); // marker size barely changes, so smooth it the most
+  }
+});
+</script>
 <style>
 :root{--red:#d62839;--deep:#0d3b2e;--gold:#ffc94d;--ink:#2a1a12}
 *{box-sizing:border-box}
@@ -63,13 +90,14 @@ button,.btn{font:inherit;font-weight:600;border:0;border-radius:999px;min-height
   </div>
 </div>
 
-<a-scene id="scene" mindar-image="imageTargetSrc: targets.mind; autoStart: false; uiLoading: no; uiScanning: no; uiError: no; filterMinCF: 0.0001; filterBeta: 0.001; missTolerance: 8; warmupTolerance: 3"
+<a-scene id="scene" mindar-image="imageTargetSrc: targets.mind; autoStart: false; uiLoading: no; uiScanning: no; uiError: no; filterMinCF: 0.001; filterBeta: 10; missTolerance: 6; warmupTolerance: 4"
   color-space="sRGB" renderer="colorManagement: true; physicallyCorrectLights: false; antialias: true" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false" loading-screen="enabled: false">
   <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
   <a-entity light="type: ambient; intensity: 0.8"></a-entity>
   <a-entity light="type: directional; intensity: 0.7" position="0.5 1 1"></a-entity>
 
-  <a-entity id="target" mindar-image-target="targetIndex: 0">
+  <a-entity id="target" mindar-image-target="targetIndex: 0"></a-entity>
+  <a-entity id="follow" smooth-follow="target: #target" visible="false">
     <!-- stand up on the flat sticker: local y becomes "up out of the box" -->
     <a-entity rotation="90 0 0">
       <a-entity id="santa" scale="0.001 0.001 0.001" position="0 0 0">
